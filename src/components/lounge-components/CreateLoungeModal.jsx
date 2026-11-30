@@ -98,7 +98,7 @@ const AddLocationModal = ({ open, setOpen, handleNext = () => { } }) => {
     }
   }, [open, resetAllFormikSteps]);
 
-  // ── Step 1: Personal / Business details ─────────────────────────────────
+  // ── Step 1: Personal / Busines details ─────────────────────────────────
   const step1Formik = useFormik({
     initialValues: personalDetailsValues,
     validationSchema: personalDetailsSchema,
