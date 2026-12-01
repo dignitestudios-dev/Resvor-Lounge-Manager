@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { loadGooglePlacesLibrary } from "@/lib/utils/googlePlacesLoader";
+import { hasValidCoordinates } from "@/lib/utils/locationValidation";
 
 /**
  * GooglePlacesAddressInput
@@ -23,6 +24,7 @@ export default function GooglePlacesAddressInput({
   maxLength,
   disabled,
   onPlaceSelected,
+  onPlaceResolutionFailed,
   ...props
 }) {
   const inputRef = useRef(null);
@@ -157,15 +159,27 @@ export default function GooglePlacesAddressInput({
         await place.fetchFields({
           fields: ["formattedAddress", "location", "id", "displayName"],
         });
+        if (latestValueRef.current !== address) return;
+
         const resolvedAddress =
           place.formattedAddress || place.displayName?.text || address;
         const location = place.location;
+        const lat =
+          typeof location?.lat === "function" ? location.lat() : location?.lat;
+        const lng =
+          typeof location?.lng === "function" ? location.lng() : location?.lng;
+
+        if (!hasValidCoordinates({ lat, lng })) {
+          onPlaceResolutionFailed?.();
+          return;
+        }
 
         onPlaceSelected?.({
           address: resolvedAddress,
+          selectedAddress: address,
           placeId: place.id || item.id,
-          lat: typeof location?.lat === "function" ? location.lat() : location?.lat,
-          lng: typeof location?.lng === "function" ? location.lng() : location?.lng,
+          lat,
+          lng,
         });
         return;
       }
@@ -176,19 +190,35 @@ export default function GooglePlacesAddressInput({
         const geocoder = new window.google.maps.Geocoder();
         const geoQuery = placeId ? { placeId } : { address };
         geocoder.geocode(geoQuery, (results, geoStatus) => {
+          if (latestValueRef.current !== address) return;
           if (geoStatus === "OK" && results?.[0]) {
             const loc = results[0].geometry?.location;
+            const lat = typeof loc?.lat === "function" ? loc.lat() : loc?.lat;
+            const lng = typeof loc?.lng === "function" ? loc.lng() : loc?.lng;
+
+            if (!hasValidCoordinates({ lat, lng })) {
+              onPlaceResolutionFailed?.();
+              return;
+            }
+
             onPlaceSelected?.({
               address: results[0].formatted_address || address,
+              selectedAddress: address,
               placeId: results[0].place_id || placeId,
-              lat: typeof loc?.lat === "function" ? loc.lat() : loc?.lat,
-              lng: typeof loc?.lng === "function" ? loc.lng() : loc?.lng,
+              lat,
+              lng,
             });
+          } else {
+            onPlaceResolutionFailed?.();
           }
         });
+        return;
       }
+
+      onPlaceResolutionFailed?.();
     } catch (err) {
       console.warn("Failed to fetch coordinates for place:", err);
+      onPlaceResolutionFailed?.();
     }
   };
 
@@ -283,7 +313,7 @@ export default function GooglePlacesAddressInput({
 
       {status === "unavailable" && (
         <span className="sr-only">
-          Address suggestions unavailable; you can enter an address manually.
+          Google Maps address suggestions are currently unavailable.
         </span>
       )}
     </div>

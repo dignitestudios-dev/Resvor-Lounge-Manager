@@ -6,6 +6,10 @@ import AuthInput from "../auth/AuthInput";
 import { floorPlanSetupValues } from "@/lib/init/floorPlanSetupValues";
 import { floorPlanSetupSchema } from "@/lib/schema/onboarding/floorPlanSetupSchema";
 import { ErrorToast } from "../ui/toaster";
+import {
+  LOCATION_SELECTION_ERROR,
+  isValidSelectedLocation,
+} from "@/lib/utils/locationValidation";
 import { useCreateLounge } from "@/lib/hooks/mutations/OnBoardingMutations";
 import { useUpdateFcmToken } from "@/lib/hooks/mutations/AuthMutations";
 import { updateAuthCache, validateImageResolution } from "@/lib/utils";
@@ -37,6 +41,10 @@ const FloorPlanSetup = ({ handlePrevious, combinedData = {} }) => {
       validateOnBlur: true,
       onSubmit: async (values) => {
         try {
+          if (!isValidSelectedLocation(values.location, values.businessCoordinates)) {
+            ErrorToast(LOCATION_SELECTION_ERROR);
+            return;
+          }
           // Submit combined data to API
           const response = await createLoungeMutation.mutateAsync(values);
 

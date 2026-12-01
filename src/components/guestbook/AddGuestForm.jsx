@@ -271,9 +271,7 @@ const AddGuestForm = ({
             ...payload,
           });
         } else {
-          await createGuestMutation.mutateAsync({
-            payload,
-          });
+          await createGuestMutation.mutateAsync(payload);
         }
 
         queryClient.invalidateQueries({ queryKey: ["guestbook-list"] });

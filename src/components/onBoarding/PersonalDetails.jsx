@@ -4,7 +4,7 @@ import AuthButton from "../auth/AuthButton";
 import { useFormik } from "formik";
 import AuthInput from "../auth/AuthInput";
 import PhoneInput from "../auth/PhoneInput";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import TagsInputField from "./TagsInputField";
 import { FaArrowLeftLong } from "react-icons/fa6";
 import { personalDetailsValues } from "@/lib/init/personalDetailsValues";
@@ -23,6 +23,10 @@ import { LogOutIcon } from "lucide-react";
 import TimeRangeInput from "../auth/TimeRangeInput";
 import LoungeTags from "./LoungeTags";
 import GooglePlacesAddressInput from "@/components/common/GooglePlacesAddressInput";
+import {
+  getLoungeLocationSelectionError,
+  hasValidCoordinates,
+} from "@/lib/utils/locationValidation";
 
 const PersonalDetails = ({ handleNext, handlePrevious, setCurrentState }) => {
   const [userImage, setUserImage] = useState("");
@@ -31,6 +35,15 @@ const PersonalDetails = ({ handleNext, handlePrevious, setCurrentState }) => {
   const [imageError, setImageError] = useState("");
   const [isLogoCropperOpen, setIsLogoCropperOpen] = useState(false);
   const [selectedLogoFile, setSelectedLogoFile] = useState(null);
+  const [businessCoordinates, setBusinessCoordinates] = useState({
+    lat: null,
+    lng: null,
+  });
+  const businessCoordinatesRef = useRef({ lat: null, lng: null });
+  const updateBusinessCoordinates = useCallback((coordinates) => {
+    businessCoordinatesRef.current = coordinates;
+    setBusinessCoordinates(coordinates);
+  }, []);
 
   const {
     values,
@@ -40,15 +53,38 @@ const PersonalDetails = ({ handleNext, handlePrevious, setCurrentState }) => {
     errors,
     touched,
     setFieldValue,
+    setFieldTouched,
+    setFieldError,
+    validateForm,
   } = useFormik({
     initialValues: personalDetailsValues,
     validationSchema: personalDetailsSchema,
+    validate: (values) => {
+      const locationError = getLoungeLocationSelectionError({
+        value: values.location,
+        coordinates: businessCoordinatesRef.current,
+      });
+      return locationError ? { location: locationError } : {};
+    },
     validateOnChange: true,
     validateOnBlur: true,
     onSubmit: async (values) => {
       try {
+        const locationError = getLoungeLocationSelectionError({
+          value: values.location,
+          coordinates: businessCoordinatesRef.current,
+        });
+        if (locationError) {
+          setFieldTouched("location", true, false);
+          setFieldError("location", locationError);
+          return;
+        }
         // Pass data to next step
-        setCombinedData((prev) => ({ ...prev, ...values }));
+        setCombinedData((prev) => ({
+          ...prev,
+          ...values,
+          businessCoordinates: businessCoordinatesRef.current,
+        }));
         setRemainingDetails("remainingDetails");
       } catch (error) {
         if (error.code === "NO_INTERNET") {
@@ -62,6 +98,12 @@ const PersonalDetails = ({ handleNext, handlePrevious, setCurrentState }) => {
       }
     },
   });
+
+  useEffect(() => {
+    if (hasValidCoordinates(businessCoordinates)) {
+      validateForm();
+    }
+  }, [businessCoordinates, validateForm]);
 
   const handleFileChange = async (e) => {
     const file = e.currentTarget.files?.[0];
@@ -324,11 +366,19 @@ const PersonalDetails = ({ handleNext, handlePrevious, setCurrentState }) => {
                   name="location"
                   id="location"
                   value={values.location}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    updateBusinessCoordinates({ lat: null, lng: null });
+                    handleChange(e);
+                  }}
                   onBlur={handleBlur}
+                  onPlaceSelected={updateBusinessCoordinates}
+                  onPlaceResolutionFailed={() => {
+                    updateBusinessCoordinates({ lat: null, lng: null });
+                    setFieldTouched("location", true, true);
+                  }}
                   maxLength={100}
                   placeholder="Enter your Location"
-                  className="w-full px-4 py-3 text-sm text-white rounded-[15px] bg-white/10 backdrop-blur-[28px] border border-white/20 placeholder:text-gray-300 placeholder:text-[12px] placeholder:font-light focus:outline-none focus:border-white/40 focus:ring-2 focus:ring-white/20 transition-all duration-200"
+                  className={`w-full px-4 py-3 text-sm text-white rounded-[15px] bg-white/10 backdrop-blur-[28px] border ${touched.location && errors.location ? "border-red-500" : "border-white/20"} placeholder:text-gray-300 placeholder:text-[12px] placeholder:font-light focus:outline-none focus:border-white/40 focus:ring-2 focus:ring-white/20 transition-all duration-200`}
                 />
                 {touched.location && errors.location && (
                   <p className="text-red-600 text-xs mt-1">

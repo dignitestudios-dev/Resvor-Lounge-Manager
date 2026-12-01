@@ -3,6 +3,10 @@ import axios from "../../../axios";
 import { phoneToE164 } from "@/lib/utils";
 import Cookies from "js-cookie";
 import { requestForToken } from "@/lib/firebase";
+import {
+  LOCATION_SELECTION_ERROR,
+  isValidSelectedLocation,
+} from "@/lib/utils/locationValidation";
 
 // Helper function to convert data URL to File object
 const dataURLtoFile = (dataurl, filename) => {
@@ -107,6 +111,12 @@ export const submitSendOnboardingOtp = async () => {
   return data;
 };
 export const submitCreateLounge = async (payload) => {
+  if (!isValidSelectedLocation(payload?.location, payload?.businessCoordinates)) {
+    const error = new Error(LOCATION_SELECTION_ERROR);
+    error.response = { data: { message: LOCATION_SELECTION_ERROR } };
+    throw error;
+  }
+
   // Format combined data into FormData
   const formData = new FormData();
 
@@ -213,6 +223,14 @@ export const submitCreateLounge = async (payload) => {
 };
 
 export const submitUpdateLounge = async (payload) => {
+  if (
+    payload?.location !== undefined &&
+    !isValidSelectedLocation(payload.location, payload.coordinates)
+  ) {
+    const error = new Error(LOCATION_SELECTION_ERROR);
+    error.response = { data: { message: LOCATION_SELECTION_ERROR } };
+    throw error;
+  }
 
   const formData = new FormData();
   console.log("UPDATE LOUNGE RECEIVED:", payload);

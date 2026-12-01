@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import { useFormik } from "formik";
 import { editProfileSchema } from "@/lib/schema/profile/editProfileSchema";
@@ -17,6 +17,10 @@ import { Loader2 } from "lucide-react";
 import ImageCropperModal from "@/components/common/ImageCropperModal";
 import { validateProfileImage } from "@/lib/utils/cropImage";
 import GooglePlacesAddressInput from "@/components/common/GooglePlacesAddressInput";
+import {
+  getLoungeLocationSelectionError,
+  hasValidCoordinates,
+} from "@/lib/utils/locationValidation";
 
 const convert12hTo24h = (time12h) => {
   if (!time12h) return "";
@@ -50,10 +54,15 @@ const EditProfileModal = ({
   const [loungeImage, setLoungeImage] = useState(lounge?.logo?.location || "/images/lounge.jfif");
   const [businessEmail, setBusinessEmail] = useState(lounge?.businessEmail || "");
   const [businessPhone, setBusinessPhone] = useState(lounge?.businessPhone || "");
-  const [businessCoordinates, setBusinessCoordinates] = useState({
+  const [businessCoordinates, setBusinessCoordinatesState] = useState({
     lat: null,
     lng: null,
   });
+  const businessCoordinatesRef = useRef({ lat: null, lng: null });
+  const setBusinessCoordinates = useCallback((coordinates) => {
+    businessCoordinatesRef.current = coordinates;
+    setBusinessCoordinatesState(coordinates);
+  }, []);
   // Image Cropping Modal State
   const [isCropperOpen, setIsCropperOpen] = useState(false);
   const [selectedCropFile, setSelectedCropFile] = useState(null);
@@ -69,10 +78,29 @@ const EditProfileModal = ({
       logoFile: null,
     },
     validationSchema: editProfileSchema,
+    validate: (values) => {
+      const locationError = getLoungeLocationSelectionError({
+        value: values.businessLocation,
+        coordinates: businessCoordinatesRef.current,
+        initialAddress: lounge?.location?.address || "",
+      });
+      return locationError ? { businessLocation: locationError } : {};
+    },
     validateOnChange: true,
     validateOnBlur: true,
     onSubmit: (values) => {
-      console.log("Business Coordinates:", businessCoordinates);
+      const locationError = getLoungeLocationSelectionError({
+        value: values.businessLocation,
+        coordinates: businessCoordinatesRef.current,
+        initialAddress: lounge?.location?.address || "",
+      });
+      if (locationError) {
+        setFieldTouched("businessLocation", true, false);
+        setFieldError("businessLocation", locationError);
+        return;
+      }
+
+      console.log("Business Coordinates:", businessCoordinatesRef.current);
 
       const open12h = convert24hTo12h(values.openingTime);
       const close12h = convert24hTo12h(values.closingTime);
@@ -84,7 +112,7 @@ const EditProfileModal = ({
         specialization: values.specialization,
         businessLocation: values.businessLocation,
         businessLocation2: values.businessLocation2,
-        businessCoordinates,
+        businessCoordinates: businessCoordinatesRef.current,
         logoFile: values.logoFile,
       });
     },
@@ -104,6 +132,7 @@ const EditProfileModal = ({
 
   useEffect(() => {
     if (lounge && open) {
+      setBusinessCoordinates({ lat: null, lng: null });
       formik.setValues({
         loungeName: lounge.name || "",
         openingTime: lounge.operatingHours?.open ? convert12hTo24h(lounge.operatingHours.open) : "",
@@ -113,7 +142,6 @@ const EditProfileModal = ({
         businessLocation2: "",
         logoFile: null,
       });
-      setBusinessCoordinates({ lat: null, lng: null });
       setLoungeImage(lounge.logo?.location || "/images/lounge.jfif");
       setBusinessEmail(lounge.businessEmail || "");
       setBusinessPhone(lounge.businessPhone || "");
@@ -121,6 +149,12 @@ const EditProfileModal = ({
       setSelectedCropFile(null);
     }
   }, [lounge, open]);
+
+  useEffect(() => {
+    if (hasValidCoordinates(businessCoordinates)) {
+      formik.validateForm();
+    }
+  }, [businessCoordinates]);
 
   function handleImageChange(e) {
     const file = e.target.files?.[0];
@@ -301,14 +335,17 @@ const EditProfileModal = ({
                   name="businessLocation"
                   value={values.businessLocation}
                   onChange={(e) => {
-                    handleChange(e);
-
                     if (e.target.value !== lounge?.location?.address) {
                       setBusinessCoordinates({ lat: null, lng: null });
                     }
+                    handleChange(e);
                   }}
                   onBlur={handleBlur}
                   onPlaceSelected={(coordinates) => setBusinessCoordinates(coordinates)}
+                  onPlaceResolutionFailed={() => {
+                    setBusinessCoordinates({ lat: null, lng: null });
+                    setFieldTouched("businessLocation", true, true);
+                  }}
                   className={`w-full px-3 py-2 rounded-md border ${errors.businessLocation && touched.businessLocation
                     ? "border-red-500 ring-1 ring-red-500"
                     : "border-gray-300"
