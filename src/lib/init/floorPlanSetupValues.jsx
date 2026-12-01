@@ -7,6 +7,7 @@ export const floorPlanSetupValues = (previousData = {}) => ({
   operatingHours: previousData.operatingHours || "",
   offers: previousData.offers || "",
   location: previousData.location || "",
+  businessCoordinates: previousData.businessCoordinates || null,
   role: previousData.role || "lounge_manager",
   openingTime: previousData.openingTime || "",
   closingTime: previousData.closingTime || "",

@@ -15,6 +15,10 @@ import { useAuthMe } from "@/lib/hooks/queries/useQueries";
 import { useUpdateLounge } from "@/lib/hooks/mutations/LoungeMutations";
 import PageLoader from "@/components/common/PageLoader";
 import { ErrorToast } from "@/components/ui/toaster";
+import {
+  LOCATION_SELECTION_ERROR,
+  hasValidCoordinates,
+} from "@/lib/utils/locationValidation";
 
 const Profile = () => {
   const queryClient = useQueryClient();
@@ -286,12 +290,14 @@ const Profile = () => {
           }
           if (
             data.businessLocation !== activeLounge?.location?.address ||
-            data.businessCoordinates?.lat != null
+            hasValidCoordinates(data.businessCoordinates)
           ) {
-            payload.location = data.businessLocation;
-            if (data.businessCoordinates?.lat != null && data.businessCoordinates?.lng != null) {
-              payload.coordinates = data.businessCoordinates;
+            if (!hasValidCoordinates(data.businessCoordinates)) {
+              ErrorToast(LOCATION_SELECTION_ERROR);
+              return;
             }
+            payload.location = data.businessLocation;
+            payload.coordinates = data.businessCoordinates;
           }
           if (data.logoFile) {
             payload.userImage = data.logoFile;

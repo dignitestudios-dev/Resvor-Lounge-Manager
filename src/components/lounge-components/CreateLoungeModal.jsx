@@ -37,6 +37,11 @@ import { personalDetailsValues } from "@/lib/init/personalDetailsValues";
 import { personalDetailsRemainingValues } from "@/lib/init/personalDetailsRemainingValues";
 import { floorPlanSetupValues } from "@/lib/init/floorPlanSetupValues";
 import GooglePlacesAddressInput from "@/components/common/GooglePlacesAddressInput";
+import {
+  getLoungeLocationSelectionError,
+  hasValidCoordinates,
+  isValidSelectedLocation,
+} from "@/lib/utils/locationValidation";
 
 const TOTAL_STEPS = 3;
 
@@ -102,10 +107,26 @@ const AddLocationModal = ({ open, setOpen, handleNext = () => { } }) => {
   const step1Formik = useFormik({
     initialValues: personalDetailsValues,
     validationSchema: personalDetailsSchema,
+    validate: (values) => {
+      const locationError = getLoungeLocationSelectionError({
+        value: values.location,
+        coordinates: businessCoordinatesRef.current,
+      });
+      return locationError ? { location: locationError } : {};
+    },
     validateOnChange: true,
     validateOnBlur: true,
     onSubmit: async (values) => {
       try {
+        const locationError = getLoungeLocationSelectionError({
+          value: values.location,
+          coordinates: businessCoordinatesRef.current,
+        });
+        if (locationError) {
+          step1Formik.setFieldTouched("location", true, false);
+          step1Formik.setFieldError("location", locationError);
+          return;
+        }
         setCombinedData((prev) => ({ ...prev, ...values, operatingHours, businessCoordinates: businessCoordinatesRef.current }));
         setStep(2);
       } catch (error) {
@@ -265,6 +286,12 @@ const AddLocationModal = ({ open, setOpen, handleNext = () => { } }) => {
       try {
         const finalValues = { ...combinedData, ...values };
 
+        if (!isValidSelectedLocation(finalValues.location, finalValues.businessCoordinates)) {
+          ErrorToast("Please select a valid location from the Google Maps suggestions.");
+          setStep(1);
+          return;
+        }
+
         // Submit combined data to API
         const response = await createLoungeMutation.mutateAsync(finalValues);
 
@@ -337,6 +364,12 @@ const AddLocationModal = ({ open, setOpen, handleNext = () => { } }) => {
       e.target.value = "";
     }
   };
+
+  useEffect(() => {
+    if (hasValidCoordinates(businessCoordinates)) {
+      step1Formik.validateForm();
+    }
+  }, [businessCoordinates]);
 
   // ── Navigation ────────────────────────────────────────────────────────────
   const goBack = () => {
@@ -535,7 +568,24 @@ const AddLocationModal = ({ open, setOpen, handleNext = () => { } }) => {
                 <div>
                   <div>
                     <label className="text-[14px] font-[500] text-black block mb-2" htmlFor="location">Business Location</label>
-                    <GooglePlacesAddressInput id="location" name="location" maxLength={100} value={v1.location} onChange={(event) => { handleChange1(event); updateBusinessCoordinates({ lat: null, lng: null }); }} onBlur={handleBlur1} onPlaceSelected={updateBusinessCoordinates} placeholder="Enter your Location" className={`w-full px-4 py-3 rounded-xl border bg-white text-black ${errors1?.location && touched1?.location ? "border-red-500" : "border-gray-300"}`} />
+                    <GooglePlacesAddressInput
+                      id="location"
+                      name="location"
+                      maxLength={100}
+                      value={v1.location}
+                      onChange={(event) => {
+                        updateBusinessCoordinates({ lat: null, lng: null });
+                        handleChange1(event);
+                      }}
+                      onBlur={handleBlur1}
+                      onPlaceSelected={updateBusinessCoordinates}
+                      onPlaceResolutionFailed={() => {
+                        updateBusinessCoordinates({ lat: null, lng: null });
+                        step1Formik.setFieldTouched("location", true, true);
+                      }}
+                      placeholder="Enter your Location"
+                      className={`w-full px-4 py-3 rounded-xl border bg-white text-black ${errors1?.location && touched1?.location ? "border-red-500" : "border-gray-300"}`}
+                    />
                     {errors1?.location && touched1?.location && <p className="text-red-600 text-xs mt-1">{errors1.location}</p>}
                   </div>
                 </div>

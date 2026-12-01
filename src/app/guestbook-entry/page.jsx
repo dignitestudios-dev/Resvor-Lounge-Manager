@@ -804,7 +804,7 @@ export default function PublicGuestbookEntryPage() {
                       value={formik.values.address.city}
                       onChange={(city) => {
                         formik.setFieldValue("address.city", city);
-                        formik.setFieldTouched("address.city", true, true);
+                        formik.setFieldTouched("address.city", true, false);
                       }}
                       options={cityOptions}
                       disabled={!selectedState}
