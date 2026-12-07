@@ -452,7 +452,7 @@ const AddGuestForm = ({
           </DialogHeader>
 
           <form onSubmit={formik.handleSubmit} className="mt-2 space-y-4">
-            {/* Photo Upload */}
+            {/*  Upload */}
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-6">
                 <div className="relative w-20 h-20 shrink-0">

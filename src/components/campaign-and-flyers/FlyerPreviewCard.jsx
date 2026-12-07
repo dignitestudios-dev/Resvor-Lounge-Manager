@@ -29,6 +29,7 @@ const FlyerPreviewCard = ({
   return (
     <div
       ref={captureRef}
+      data-flyer-capture-target="true"
       className={`relative w-full aspect-[4/5] rounded-xl overflow-hidden shadow-lg select-none bg-gray-100 ${className}`}
     >
       {imageUrl ? (
