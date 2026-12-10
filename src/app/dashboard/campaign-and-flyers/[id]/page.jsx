@@ -545,26 +545,6 @@ const CampaignAndFlyersDetails = () => {
                     </p>
                   )}
                 </div>
-
-                <div className="flex flex-col gap-1">
-                  <Label className="text-sm font-medium text-black">City</Label>
-                  <Input
-                    name="city"
-                    value={values.city}
-                    maxLength={60}
-                    onChange={handleFieldChange}
-                    onBlur={handleBlur}
-                    placeholder="Enter city"
-                    className={`h-12 ${
-                      errors.city && touched.city
-                        ? "border-red-500 ring-red-500"
-                        : ""
-                    }`}
-                  />
-                  {errors.city && touched.city && (
-                    <p className="text-red-600 text-[12px] mt-1">{errors.city}</p>
-                  )}
-                </div>
               </div>
 
               <div className="flex justify-center">
