@@ -13,7 +13,7 @@ export const getStripe = () => {
   }
 
   if (!stripePromise) {
-    stripePromise = loadStripe(key);
+    stripePromise =  loadStripe(key);
   }
   return stripePromise;
 };
