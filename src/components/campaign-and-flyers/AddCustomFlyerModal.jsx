@@ -597,29 +597,6 @@ const AddCustomFlyerModal = ({ isOpen, onOpenChange, onSaveFlyer = null }) => {
                           </p>
                         )}
                       </div>
-
-                      <div className="flex flex-col gap-1">
-                        <Label className="text-sm font-medium text-black">
-                          City (Optional)
-                        </Label>
-                        <Input
-                          name="city"
-                          value={values.city}
-                          maxLength={60}
-                          onChange={handleFieldChange}
-                          onBlur={handleBlur}
-                          placeholder="Enter city"
-                          className={`h-12 bg-white rounded-xl text-sm ${errors.city && touched.city
-                            ? "border-red-500 ring-1 ring-red-500"
-                            : "border-gray-300"
-                            }`}
-                        />
-                        {errors.city && touched.city && (
-                          <p className="text-red-500 text-xs mt-0.5">
-                            {errors.city}
-                          </p>
-                        )}
-                      </div>
                     </div>
                     <div className="mt-8">
                       <RichTextEditor
