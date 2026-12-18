@@ -8,9 +8,9 @@ const fetchGuestbook = async ({
   startDate = "",
   endDate = "",
   limit = 10,
+  sort = "newest",
 }) => {
- const params = { page, limit, scope: "manager" };
-
+  const params = { page, limit, scope: "manager", sort: sort || "newest" };
 
   if (search.trim()) params.search = search.trim();
   if (startDate) params.startDate = startDate;
@@ -30,8 +30,9 @@ const fetchALLGuestbook = async ({
   startDate = "",
   endDate = "",
   limit = 10,
+  sort = "newest",
 }) => {
-  const params = { page, limit, scope: "all" };
+  const params = { page, limit, scope: "all", sort: sort || "newest" };
 
   if (search.trim()) params.search = search.trim();
   if (startDate) params.startDate = startDate;
@@ -51,11 +52,12 @@ export const useGetGuestbook = ({
   startDate = "",
   endDate = "",
   limit = 10,
+  sort = "newest",
 } = {}) => {
   return useQuery({
-    queryKey: ["guestbook-manager", page, search, startDate, endDate, limit],
+    queryKey: ["guestbook-manager", page, search, startDate, endDate, limit, sort],
     queryFn: () =>
-      fetchGuestbook({ page, search, startDate, endDate, limit }),
+      fetchGuestbook({ page, search, startDate, endDate, limit, sort }),
     keepPreviousData: true,
   });
 };
@@ -66,11 +68,12 @@ export const useGetAllGuestbook = ({
   startDate = "",
   endDate = "",
   limit = 10,
+  sort = "newest",
 } = {}) => {
   return useQuery({
-    queryKey: ["guestbook-all", page, search, startDate, endDate, limit],
+    queryKey: ["guestbook-all", page, search, startDate, endDate, limit, sort],
     queryFn: () =>
-      fetchALLGuestbook({ page, search, startDate, endDate, limit }),
+      fetchALLGuestbook({ page, search, startDate, endDate, limit, sort }),
     keepPreviousData: true,
   });
 };
