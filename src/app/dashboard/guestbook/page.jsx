@@ -14,6 +14,21 @@ import { SuccessToast, ErrorToast } from "@/components/ui/toaster";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, QrCode } from "lucide-react";
 import GuestbookQRCodeSection from "@/components/guestbook/GuestbookQRCodeSection";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest First" },
+  { value: "oldest", label: "Oldest First" },
+  { value: "name_asc", label: "Name (A-Z)" },
+  { value: "name_desc", label: "Name (Z-A)" },
+];
+const VALID_SORTS = SORT_OPTIONS.map((o) => o.value);
 
 const Guest = () => {
   const [openForm, setOpenForm] = useState(false);
@@ -26,10 +41,18 @@ const Guest = () => {
     search: "",
     startDate: "",
     endDate: "",
+    sort: "newest",
   });
 
   const startDate = getParam("startDate", "");
   const endDate = getParam("endDate", "");
+  const rawSort = getParam("sort", "newest");
+  const sort = VALID_SORTS.includes(rawSort) ? rawSort : "newest";
+
+  const handleSortChange = (value) => {
+    // "newest" is the default, so keep the URL clean by omitting it
+    setParams({ sort: value === "newest" ? "" : value }, { resetPage: true });
+  };
 
   const [searchInput, setSearchInput] = useState(search);
   useEffect(() => {
@@ -50,6 +73,7 @@ const Guest = () => {
     search,
     startDate,
     endDate,
+    sort,
   });
 
   const importGuestbookMutation = useImportGuestbook();
@@ -233,7 +257,7 @@ const Guest = () => {
         </div>
       </div>
       {showQRSection && <GuestbookQRCodeSection />}
-      <div className="bg-white p-2 rounded-md">
+      <div className="bg-white p-2 rounded-md flex flex-col sm:flex-row gap-2">
         <input
           type="text"
           placeholder="Search guests..."
@@ -241,6 +265,18 @@ const Guest = () => {
           onChange={(e) => setSearchInput(e.target.value)}
           className="h-12 w-full rounded-md border border-gray-300 px-4 text-sm outline-none focus:border-primary"
         />
+        <Select value={sort} onValueChange={handleSortChange}>
+          <SelectTrigger className="h-12! w-full sm:w-52 shrink-0 border-gray-300">
+            <SelectValue placeholder="Sort by" />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="mt-4">
         <Table
