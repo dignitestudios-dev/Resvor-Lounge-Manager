@@ -11,6 +11,8 @@ const CustomPagination = ({
   page: propPage,
   totalRecords,
   limit = 10,
+  limitOptions = null,
+  onLimitChange = null,
   itemLabel = "records",
   onPageChange = () => {},
   children,
@@ -75,24 +77,48 @@ const CustomPagination = ({
           {loading && activePage > 1 ? <PageLoader /> : children}
 
           <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 pb-3 px-4 border-t border-gray-100 mt-auto">
-            {/* Left: Total Count & Range */}
-            <div className="text-xs text-gray-500 font-medium select-none">
-              {total !== null ? (
-                total > 0 ? (
-                  <span>
-                    Showing <span className="font-semibold text-gray-800">{from}</span>–
-                    <span className="font-semibold text-gray-800">{to}</span> of{" "}
-                    <span className="font-semibold text-gray-800">{total}</span> {itemLabel}
-                  </span>
+            {/* Left: Total Count & Range + Optional Page Size Selector */}
+            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 font-medium select-none">
+              <div>
+                {total !== null ? (
+                  total > 0 ? (
+                    <span>
+                      Showing <span className="font-semibold text-gray-800">{from}</span>–
+                      <span className="font-semibold text-gray-800">{to}</span> of{" "}
+                      <span className="font-semibold text-gray-800">{total}</span> {itemLabel}
+                    </span>
+                  ) : (
+                    <span>No {itemLabel} found</span>
+                  )
                 ) : (
-                  <span>No {itemLabel} found</span>
-                )
-              ) : (
-                <span>
-                  Page <span className="font-semibold text-gray-800">{activePage}</span> of{" "}
-                  <span className="font-semibold text-gray-800">{safeTotalPages}</span>
-                </span>
-              )}
+                  <span>
+                    Page <span className="font-semibold text-gray-800">{activePage}</span> of{" "}
+                    <span className="font-semibold text-gray-800">{safeTotalPages}</span>
+                  </span>
+                )}
+              </div>
+
+              {Array.isArray(limitOptions) &&
+                limitOptions.length > 0 &&
+                typeof onLimitChange === "function" && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-gray-500">Show</span>
+                    <select
+                      value={limit}
+                      disabled={loading}
+                      onChange={(e) => onLimitChange(Number(e.target.value))}
+                      aria-label="Rows per page"
+                      className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-700 outline-none focus:border-primary cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {limitOptions.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-gray-500">per page</span>
+                  </div>
+                )}
             </div>
 
             {/* Right: Navigation Controls (Prev, Direct Pages, Next) */}

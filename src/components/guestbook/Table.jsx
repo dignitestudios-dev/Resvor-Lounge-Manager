@@ -20,6 +20,9 @@ const Table = ({
   pagination = null,
   currentPage = 1,
   onPageChange = () => { },
+  limit = 10,
+  limitOptions = null,
+  onLimitChange = null,
 }) => {
   const router = useRouter();
   const [openViewModal, setOpenViewModal] = useState(false);
@@ -97,7 +100,11 @@ const Table = ({
   };
 
   const totalPages = pagination?.totalPages || 1;
-  const totalRecords = pagination?.totalDocs ?? pagination?.total ?? guests.length;
+  const totalRecords =
+    pagination?.totalItems ??
+    pagination?.totalDocs ??
+    pagination?.total ??
+    guests.length;
 
   return (
     <>
@@ -107,6 +114,9 @@ const Table = ({
         totalPages={totalPages}
         currentPage={currentPage}
         totalRecords={totalRecords}
+        limit={limit}
+        limitOptions={limitOptions}
+        onLimitChange={onLimitChange}
         itemLabel="guests"
       >
         <div className="bg-white rounded-xl overflow-y-auto">

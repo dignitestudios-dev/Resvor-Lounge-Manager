@@ -29,6 +29,8 @@ const SORT_OPTIONS = [
   { value: "name_desc", label: "Name (Z-A)" },
 ];
 const VALID_SORTS = SORT_OPTIONS.map((o) => o.value);
+const LIMIT_OPTIONS = [10, 50, 100, 300];
+const DEFAULT_LIMIT = 10;
 
 const Guest = () => {
   const [openForm, setOpenForm] = useState(false);
@@ -42,16 +44,26 @@ const Guest = () => {
     startDate: "",
     endDate: "",
     sort: "newest",
+    limit: String(DEFAULT_LIMIT),
   });
 
   const startDate = getParam("startDate", "");
   const endDate = getParam("endDate", "");
   const rawSort = getParam("sort", "newest");
   const sort = VALID_SORTS.includes(rawSort) ? rawSort : "newest";
+  const rawLimit = Number(getParam("limit", String(DEFAULT_LIMIT)));
+  const limit = LIMIT_OPTIONS.includes(rawLimit) ? rawLimit : DEFAULT_LIMIT;
 
   const handleSortChange = (value) => {
     // "newest" is the default, so keep the URL clean by omitting it
     setParams({ sort: value === "newest" ? "" : value }, { resetPage: true });
+  };
+
+  const handleLimitChange = (newLimit) => {
+    setParams(
+      { limit: newLimit === DEFAULT_LIMIT ? "" : newLimit },
+      { resetPage: true }
+    );
   };
 
   const [searchInput, setSearchInput] = useState(search);
@@ -73,6 +85,7 @@ const Guest = () => {
     search,
     startDate,
     endDate,
+    limit,
     sort,
   });
 
@@ -285,6 +298,9 @@ const Guest = () => {
           pagination={pagination}
           onPageChange={setPage}
           currentPage={page}
+          limit={limit}
+          limitOptions={LIMIT_OPTIONS}
+          onLimitChange={handleLimitChange}
         />
       </div>
     </div>

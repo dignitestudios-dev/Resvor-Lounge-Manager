@@ -171,10 +171,19 @@ const SendInvitationForm = ({
       : [];
   }, [flyers, image, additionalInfo]);
 
-  // Extract flyer limits from subscription
+  // Extract flyer & recipient limits from subscription
   const subscription = subscriptionData?.subscription;
   const flyerLimit = subscription?.planId?.limitations?.flyers ?? Infinity;
   const flyerUsage = subscription?.usage?.flyers ?? 0;
+  const rawRecipientsLimit =
+    subscription?.planId?.limitations?.recipientsPerCampaign !== undefined
+      ? subscription.planId.limitations.recipientsPerCampaign
+      : subscription?.limitations?.recipientsPerCampaign;
+  const recipientLimit =
+    rawRecipientsLimit === null || rawRecipientsLimit === undefined
+      ? Infinity
+      : Number(rawRecipientsLimit);
+  const hasRecipientLimit = Number.isFinite(recipientLimit);
   const planLabel = subscription?.planId?.label || "Current";
   const isAtFlyerLimit =
     flyerLimit !== Infinity &&
@@ -184,6 +193,11 @@ const SendInvitationForm = ({
   // Active recipients depending on channel
   const activeRecipients =
     selectedChannel === "sms" ? phoneRecipients : emailRecipients;
+
+  const isAtRecipientLimit =
+    hasRecipientLimit && activeRecipients.length >= recipientLimit;
+  const isRecipientLimitExceeded =
+    hasRecipientLimit && activeRecipients.length > recipientLimit;
 
   // Eligible recipients on the current page for current channel
   const eligiblePageRecipients = React.useMemo(() => {
@@ -220,7 +234,46 @@ const SendInvitationForm = ({
         );
       }
     } else {
-      // Select all eligible recipients on current page (preserve selections from other pages)
+      // Select eligible recipients on current page (respecting recipientsPerCampaign limit)
+      const unselectedOnPage = eligiblePageRecipients.filter(
+        (r) => !activeRecipients.includes(r)
+      );
+
+      if (hasRecipientLimit) {
+        const remainingSlots = Math.max(
+          0,
+          recipientLimit - activeRecipients.length
+        );
+
+        if (remainingSlots === 0) {
+          ErrorToast(
+            `You can select up to ${recipientLimit} recipient${
+              recipientLimit === 1 ? "" : "s"
+            } per campaign on your ${planLabel} plan.`
+          );
+          return;
+        }
+
+        const toAdd = unselectedOnPage.slice(0, remainingSlots);
+        if (selectedChannel === "sms") {
+          setPhoneRecipients((prev) => Array.from(new Set([...prev, ...toAdd])));
+        } else {
+          setEmailRecipients((prev) => Array.from(new Set([...prev, ...toAdd])));
+        }
+
+        if (unselectedOnPage.length > remainingSlots) {
+          ErrorToast(
+            `Only ${recipientLimit} recipient${
+              recipientLimit === 1 ? "" : "s"
+            } allowed per campaign on your ${planLabel} plan. Selected ${
+              toAdd.length
+            } more.`
+          );
+        }
+        return;
+      }
+
+      // Unlimited recipients: select all eligible on current page
       if (selectedChannel === "sms") {
         setPhoneRecipients((prev) => {
           const set = new Set(prev);
@@ -250,7 +303,17 @@ const SendInvitationForm = ({
 
     if (emails.length === 0) return;
 
+    if (hasRecipientLimit && emailRecipients.length >= recipientLimit) {
+      ErrorToast(
+        `You can add up to ${recipientLimit} recipient${
+          recipientLimit === 1 ? "" : "s"
+        } per campaign on your ${planLabel} plan.`
+      );
+      return;
+    }
+
     let addedCount = 0;
+    let limitReached = false;
     const nextList = [...emailRecipients];
 
     for (const email of emails) {
@@ -267,16 +330,29 @@ const SendInvitationForm = ({
         return;
       }
       if (!nextList.includes(email)) {
+        if (hasRecipientLimit && nextList.length >= recipientLimit) {
+          limitReached = true;
+          break;
+        }
         nextList.push(email);
         addedCount++;
       }
     }
 
-    if (addedCount === 0 && emails.length > 0) {
+    if (addedCount === 0 && !limitReached && emails.length > 0) {
       ErrorToast("Email(s) already added.");
     } else {
-      setEmailRecipients(nextList);
-      setCustomEmail("");
+      if (addedCount > 0) {
+        setEmailRecipients(nextList);
+        setCustomEmail("");
+      }
+      if (limitReached) {
+        ErrorToast(
+          `Recipient limit reached: you can send to up to ${recipientLimit} recipient${
+            recipientLimit === 1 ? "" : "s"
+          } per campaign on your ${planLabel} plan.`
+        );
+      }
     }
   };
 
@@ -296,6 +372,14 @@ const SendInvitationForm = ({
     if (emailRecipients.includes(email)) {
       setEmailRecipients(emailRecipients.filter((e) => e !== email));
     } else {
+      if (hasRecipientLimit && emailRecipients.length >= recipientLimit) {
+        ErrorToast(
+          `You can select up to ${recipientLimit} recipient${
+            recipientLimit === 1 ? "" : "s"
+          } per campaign on your ${planLabel} plan.`
+        );
+        return;
+      }
       setEmailRecipients([email, ...emailRecipients]);
     }
   };
@@ -320,7 +404,17 @@ const SendInvitationForm = ({
 
     if (phones.length === 0) return;
 
+    if (hasRecipientLimit && phoneRecipients.length >= recipientLimit) {
+      ErrorToast(
+        `You can add up to ${recipientLimit} recipient${
+          recipientLimit === 1 ? "" : "s"
+        } per campaign on your ${planLabel} plan.`
+      );
+      return;
+    }
+
     let addedCount = 0;
+    let limitReached = false;
     const nextList = [...phoneRecipients];
 
     for (const phone of phones) {
@@ -330,16 +424,29 @@ const SendInvitationForm = ({
       }
       const normalized = normalizePhone(phone);
       if (!nextList.includes(normalized)) {
+        if (hasRecipientLimit && nextList.length >= recipientLimit) {
+          limitReached = true;
+          break;
+        }
         nextList.push(normalized);
         addedCount++;
       }
     }
 
-    if (addedCount === 0 && phones.length > 0) {
+    if (addedCount === 0 && !limitReached && phones.length > 0) {
       ErrorToast("Phone number(s) already added.");
     } else {
-      setPhoneRecipients(nextList);
-      setCustomPhone("");
+      if (addedCount > 0) {
+        setPhoneRecipients(nextList);
+        setCustomPhone("");
+      }
+      if (limitReached) {
+        ErrorToast(
+          `Recipient limit reached: you can send to up to ${recipientLimit} recipient${
+            recipientLimit === 1 ? "" : "s"
+          } per campaign on your ${planLabel} plan.`
+        );
+      }
     }
   };
 
@@ -361,6 +468,14 @@ const SendInvitationForm = ({
     if (phoneRecipients.includes(normalized)) {
       setPhoneRecipients(phoneRecipients.filter((p) => p !== normalized));
     } else {
+      if (hasRecipientLimit && phoneRecipients.length >= recipientLimit) {
+        ErrorToast(
+          `You can select up to ${recipientLimit} recipient${
+            recipientLimit === 1 ? "" : "s"
+          } per campaign on your ${planLabel} plan.`
+        );
+        return;
+      }
       setPhoneRecipients([normalized, ...phoneRecipients]);
     }
   };
@@ -404,6 +519,18 @@ const SendInvitationForm = ({
         selectedChannel === "sms"
           ? "Please select or enter at least one phone number recipient."
           : "Please select or enter at least one email recipient."
+      );
+      return;
+    }
+
+    if (hasRecipientLimit && activeRecipients.length > recipientLimit) {
+      const excess = activeRecipients.length - recipientLimit;
+      ErrorToast(
+        `Your ${planLabel} plan allows up to ${recipientLimit} recipient${
+          recipientLimit === 1 ? "" : "s"
+        } per campaign. Please remove ${excess} recipient${
+          excess === 1 ? "" : "s"
+        } to continue.`
       );
       return;
     }
@@ -723,7 +850,8 @@ const SendInvitationForm = ({
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-semibold text-gray-700">
                       <span>
-                        Selected Recipients ({activeRecipients.length})
+                        Selected Recipients ({activeRecipients.length}
+                        {hasRecipientLimit ? ` / ${recipientLimit}` : ""})
                       </span>
                       {activeRecipients.length > 1 && (
                         <button
@@ -847,7 +975,9 @@ const SendInvitationForm = ({
                                 ? "opacity-50 cursor-not-allowed bg-transparent"
                                 : isSelected
                                   ? "bg-primary/8  border border-primary/20 cursor-pointer"
-                                  : "hover:bg-gray-50  border border-transparent cursor-pointer"
+                                  : isAtRecipientLimit
+                                    ? "opacity-55 hover:bg-gray-50 border border-transparent cursor-not-allowed"
+                                    : "hover:bg-gray-50  border border-transparent cursor-pointer"
                                 }`}
                             >
                               <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs shrink-0 font-medium text-gray-700">
@@ -894,7 +1024,9 @@ const SendInvitationForm = ({
                                 ? "opacity-50 cursor-not-allowed bg-transparent"
                                 : isSelected
                                   ? "bg-primary/8 border mt-2 border-primary/20 cursor-pointer"
-                                  : "hover:bg-gray-50 border border-transparent cursor-pointer"
+                                  : isAtRecipientLimit
+                                    ? "opacity-55 hover:bg-gray-50 border border-transparent cursor-not-allowed"
+                                    : "hover:bg-gray-50 border border-transparent cursor-pointer"
                                 }`}
                             >
                               <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs shrink-0 font-medium text-gray-700">
@@ -966,15 +1098,39 @@ const SendInvitationForm = ({
                   )}
                 </div>
 
-                {/* ── Flyer Usage Counter ── */}
-                {flyerLimit !== Infinity && (
-                  <p className="text-xs text-gray-500 text-right">
-                    Flyers used:{" "}
-                    <span className="font-semibold text-gray-700">
-                      {flyerUsage}
-                    </span>{" "}
-                    / {flyerLimit}
-                  </p>
+                {/* ── Recipient & Flyer Usage Counters ── */}
+                {(subscription || flyerLimit !== Infinity) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+                    <p>
+                      Recipients limit:{" "}
+                      {hasRecipientLimit ? (
+                        <span
+                          className={`font-semibold ${
+                            isRecipientLimitExceeded
+                              ? "text-red-600"
+                              : isAtRecipientLimit
+                                ? "text-amber-600"
+                                : "text-gray-700"
+                          }`}
+                        >
+                          {activeRecipients.length} / {recipientLimit}
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-green-600">
+                          Unlimited
+                        </span>
+                      )}
+                    </p>
+                    {flyerLimit !== Infinity && (
+                      <p>
+                        Flyers used:{" "}
+                        <span className="font-semibold text-gray-700">
+                          {flyerUsage}
+                        </span>{" "}
+                        / {flyerLimit}
+                      </p>
+                    )}
+                  </div>
                 )}
 
                 {/* ── Action Buttons ── */}
@@ -992,6 +1148,7 @@ const SendInvitationForm = ({
                     onClick={() => handleSend(false)}
                     disabled={
                       activeRecipients.length === 0 ||
+                      isRecipientLimitExceeded ||
                       createCampaignMutation.isPending
                     }
                     className="flex-1 h-12 text-sm font-semibold flex items-center justify-center gap-2 bg-primary text-white hover:bg-primary/95"
@@ -1001,7 +1158,9 @@ const SendInvitationForm = ({
                     )}
                     {createCampaignMutation.isPending
                       ? "Sending..."
-                      : `Send Invitation (${activeRecipients.length})`}
+                      : `Send Invitation (${activeRecipients.length}${
+                          hasRecipientLimit ? `/${recipientLimit}` : ""
+                        })`}
                   </Button>
                 </div>
               </div>
